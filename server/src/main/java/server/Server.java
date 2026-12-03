@@ -6,6 +6,8 @@ import dataaccess.sql.SqlAuthDAO;
 import dataaccess.sql.SqlGameDAO;
 import dataaccess.sql.SqlUserDAO;
 import io.javalin.*;
+import server.websocket.ConnectionManager;
+import server.websocket.WebSocketHandler;
 import service.*;
 
 public class Server {
@@ -29,8 +31,10 @@ public class Server {
             throw new RuntimeException("Error: unable to connect to the database", ex);
         }
 
+        // Required to be first, creates a checker that is used by others.
         AuthChecker checker = new AuthChecker(authDAO);
 
+        // Things generally for HTTP (Phases 1-5)
         ClearService clearService = new ClearService(gameDAO, userDAO, authDAO);
         ClearHandler clearHandler = new ClearHandler(clearService);
 
@@ -52,7 +56,12 @@ public class Server {
         JoinGameService joinGameService = new JoinGameService(checker, gameDAO);
         JoinGameHandler joinGameHandler = new JoinGameHandler(joinGameService);
 
-        //Javlin paths
+        // Things for the websocket (Phase 6)
+        ConnectionManager connectionManager = new ConnectionManager();
+        WebSocketService webSocketService = new WebSocketService(gameDAO, checker, connectionManager);
+        WebSocketHandler webSocketHandler = new WebSocketHandler(webSocketService, connectionManager);
+
+        //Javalin paths for HTTP (phase 3-5 generally)
         javalin.post("/user", registerHandler::handle);
         javalin.delete("/db", clearHandler::handle);
         javalin.post("/session", loginHandler::handle);
@@ -60,6 +69,15 @@ public class Server {
         javalin.get("/game", listGamesHandler::handle);
         javalin.post("/game", createGameHandler::handle);
         javalin.put("/game", joinGameHandler::handle);
+
+        //Javalin paths for websocket (phase 6)
+        // Note to self about syntax: onConnect, onMessage, etc are like "post" from above. They are methods in Javalin.
+        // These methods then call my methods. handler.handleConnect - this works because I implemented WsMessageHandler.
+        javalin.ws("/ws", ws -> {
+            ws.onConnect(webSocketHandler);
+            ws.onMessage(webSocketHandler);
+            ws.onClose(webSocketHandler);
+        }); //Uses a lambda for brevity
 
         //Exceptions - one per exception type.
         javalin.exception(BadRequestException.class, (e, ctx) -> {
