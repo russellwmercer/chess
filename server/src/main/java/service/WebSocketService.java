@@ -81,6 +81,30 @@ public class WebSocketService {
                 NotificationServerMessage(user + " resigned! Game over."));
     }
 
+    public void leave(UserGameCommand command, Session session)
+            throws UnauthorizedException, BadRequestException, DataAccessException {
+        AuthData authData = authChecker.verify(command.getAuthToken()); //Checks auth it using a helper from last time
+        GameData gameData = loadGame(command.getGameID()); //Loads the game data
+        ChessGame.TeamColor role = findRole(authData, gameData);
+        String announcement;
+        if (role == null) {
+            announcement = authData.username() + " has stopped observing game " +
+                    command.getGameID() + ".";
+        } else if (role == ChessGame.TeamColor.BLACK) {
+            announcement = authData.username() + " has stopped playing as black.";
+            gameData = new GameData(gameData.gameID(), gameData.whiteUsername(),
+                    null, gameData.gameName(), gameData.game());
+        } else {
+            announcement = authData.username() + " has stopped playing as white.";
+            gameData = new GameData(gameData.gameID(), null,
+                    gameData.blackUsername(), gameData.gameName(), gameData.game());
+        }
+        connectionManager.removeConnection(session);
+        gameDAO.updateGame(gameData);
+        connectionManager.broadcastAll(command.getGameID(), session, new
+                NotificationServerMessage(announcement));
+    }
+
     // A helper for the notification when a move is made. It checks the status of the new game.
     private String gameStatusNotificationText(GameData gameData, ChessGame.TeamColor role) {
         ChessGame game = gameData.game();

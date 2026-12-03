@@ -29,7 +29,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     MakeMoveUserCommand secondCommand = new Gson().fromJson(ctx.message(), MakeMoveUserCommand.class);
                     socketService.makeMove(secondCommand, session);
                 }
-                case LEAVE -> { }
+                case LEAVE -> socketService.leave(command, session);
                 case RESIGN -> socketService.resign(command, session);
             }
         } catch (Exception e) {
