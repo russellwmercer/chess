@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import io.javalin.websocket.*;
 import org.eclipse.jetty.websocket.api.Session;
 import service.WebSocketService;
+import websocket.commands.MakeMoveUserCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ErrorServerMessage;
 
@@ -23,7 +24,11 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
             UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
             switch (command.getCommandType()) {
                 case CONNECT -> socketService.connect(command, session);
-                case MAKE_MOVE -> { }
+                case MAKE_MOVE -> {
+                    // Since we know its a make move, we have to read it again into a new form so it has the move info.
+                    MakeMoveUserCommand secondCommand = new Gson().fromJson(ctx.message(), MakeMoveUserCommand.class);
+                    socketService.makeMove(secondCommand, session);
+                }
                 case LEAVE -> { }
                 case RESIGN -> { }
             }

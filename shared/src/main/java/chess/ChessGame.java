@@ -387,6 +387,14 @@ public class ChessGame {
         return board;
     }
 
+    public void setGameOver(boolean gameOver) {
+        this.gameOver = gameOver;
+    }
+
+    public boolean isGameOver() {
+        return this.gameOver;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {return true;}

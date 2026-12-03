@@ -53,4 +53,10 @@ public class ChessPosition {
         return Objects.hash(row, col);
     }
 
+    @Override
+    public String toString() {
+        char colLetter = (char) ('A' + col - 1); //Syntax note to self: switches the row numbers for letters.
+        return "" + colLetter + row; //The "" forces it to be a string. Easiest way to switch.
+    }
+
 }

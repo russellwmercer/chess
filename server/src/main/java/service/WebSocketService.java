@@ -1,13 +1,15 @@
 package service;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import dataaccess.DataAccessException;
 import dataaccess.GameDAO;
 import model.AuthData;
 import model.GameData;
 import server.websocket.ConnectionInfoRecord;
 import server.websocket.ConnectionManager;
-import websocket.commands.UserGameCommand;
+import websocket.commands.*;
 import org.eclipse.jetty.websocket.api.Session;
 import websocket.messages.*;
 
@@ -31,6 +33,54 @@ public class WebSocketService {
         connectionManager.addConnection(session, new ConnectionInfoRecord(command.getGameID(), username));
         connectionManager.broadcastIndividual(session, new LoadGameServerMessage(gameData));
         broadcastAllHelper(username, command.getGameID(), session, color);
+    }
+
+    public void makeMove(MakeMoveUserCommand command, Session session)
+            throws UnauthorizedException, BadRequestException, DataAccessException, InvalidMoveException {
+        AuthData authData = authChecker.verify(command.getAuthToken());
+        GameData gameData = loadGame(command.getGameID());
+        ChessGame.TeamColor role = findRole(authData, gameData);
+        if (role == null) {
+            throw new UnauthorizedException("Unauthorized move. You are an observer.");
+        }
+        if (role != gameData.game().getTeamTurn()) {
+            throw new UnauthorizedException("Unauthorized move. It is not your turn.");
+        }
+        ChessMove move = command.getMove();
+        ChessGame game = gameData.game();
+        game.makeMove(move);
+        gameDAO.updateGame(gameData);
+        connectionManager.broadcastAll(command.getGameID(), null,
+                new LoadGameServerMessage(gameData));
+        connectionManager.broadcastAll(command.getGameID(), session, new
+                NotificationServerMessage(authData.username() + " moved " + move.getStartPosition().toString() +
+                " to " + move.getEndPosition().toString()));
+        String statusText = gameStatusNotificationText(gameData, role);
+        if (statusText != null) {
+            connectionManager.broadcastAll(command.getGameID(), null, new
+                    NotificationServerMessage(statusText));
+        }
+    }
+
+    private String gameStatusNotificationText(GameData gameData, ChessGame.TeamColor role) {
+        ChessGame game = gameData.game();
+        String self = usernameOnTeam(role, gameData);
+        String opponent = usernameOnTeam(game.getTeamTurn(), gameData);
+        if (game.isInStalemate(game.getTeamTurn())) {
+            return "" + opponent + " has no moves left! It is a stalemate! Game over.";
+        } else if (game.isInCheckmate(game.getTeamTurn())) {
+            return "" + opponent + " is in checkmate! " + self + " wins! Game over.";
+        } else if (game.isInCheck(game.getTeamTurn())) {
+            return "" + opponent + " is in check! Careful!";
+        }
+        return null;
+    }
+
+    private String usernameOnTeam(ChessGame.TeamColor color, GameData gameData) {
+        if (color == ChessGame.TeamColor.WHITE) {
+            return gameData.whiteUsername();
+        }
+        return gameData.blackUsername();
     }
 
     // Note I am reusing AuthChecker from phase 5 that I made to verify the authtoken.
