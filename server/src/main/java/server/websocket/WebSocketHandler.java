@@ -30,7 +30,7 @@ public class WebSocketHandler implements WsConnectHandler, WsMessageHandler, WsC
                     socketService.makeMove(secondCommand, session);
                 }
                 case LEAVE -> { }
-                case RESIGN -> { }
+                case RESIGN -> socketService.resign(command, session);
             }
         } catch (Exception e) {
             connectionManager.broadcastIndividual(session,

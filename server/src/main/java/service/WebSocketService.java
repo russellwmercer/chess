@@ -24,6 +24,7 @@ public class WebSocketService {
         this.connectionManager = connectionManager;
     }
 
+    // Note I am reusing AuthChecker from phase 5 that I made to verify the authtoken.
     public void connect(UserGameCommand command, Session session)
             throws UnauthorizedException, BadRequestException, DataAccessException {
         AuthData authData = authChecker.verify(command.getAuthToken()); //Checks auth it using a helper from last time
@@ -32,7 +33,7 @@ public class WebSocketService {
         ChessGame.TeamColor color = findRole(authData, gameData);
         connectionManager.addConnection(session, new ConnectionInfoRecord(command.getGameID(), username));
         connectionManager.broadcastIndividual(session, new LoadGameServerMessage(gameData));
-        broadcastAllHelper(username, command.getGameID(), session, color);
+        broadcastAllConnect(username, command.getGameID(), session, color);
     }
 
     public void makeMove(MakeMoveUserCommand command, Session session)
@@ -62,6 +63,25 @@ public class WebSocketService {
         }
     }
 
+    public void resign(UserGameCommand command, Session session)
+            throws UnauthorizedException, BadRequestException, DataAccessException {
+        AuthData authData = authChecker.verify(command.getAuthToken()); //Checks auth it using a helper from last time
+        GameData gameData = loadGame(command.getGameID()); //Loads the game data
+        ChessGame.TeamColor role = findRole(authData, gameData);
+        if (role == null) {
+            throw new UnauthorizedException("You cannot resign. You are an observer.");
+        }
+        if (gameData.game().isGameOver()) {
+            throw new BadRequestException("You cannot resign. The game is already over.");
+        }
+        gameData.game().setGameOver(true);
+        gameDAO.updateGame(gameData); //Saves
+        String user = usernameOnTeam(role, gameData);
+        connectionManager.broadcastAll(command.getGameID(), null, new
+                NotificationServerMessage(user + " resigned! Game over."));
+    }
+
+    // A helper for the notification when a move is made. It checks the status of the new game.
     private String gameStatusNotificationText(GameData gameData, ChessGame.TeamColor role) {
         ChessGame game = gameData.game();
         String self = usernameOnTeam(role, gameData);
@@ -83,7 +103,6 @@ public class WebSocketService {
         return gameData.blackUsername();
     }
 
-    // Note I am reusing AuthChecker from phase 5 that I made to verify the authtoken.
     // Helper to load the game.
     private GameData loadGame(Integer gameID) throws BadRequestException, DataAccessException {
         GameData gameData = gameDAO.getGame(gameID);
@@ -103,7 +122,7 @@ public class WebSocketService {
     }
 
     // Helper to keep short, and to send the broadcast to all
-    private void broadcastAllHelper(String username, Integer gameID, Session session, ChessGame.TeamColor color) {
+    private void broadcastAllConnect(String username, Integer gameID, Session session, ChessGame.TeamColor color) {
         String text;
         if (color == ChessGame.TeamColor.WHITE) {
             text = username + " joined as WHITE!";
