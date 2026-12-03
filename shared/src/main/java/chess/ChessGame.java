@@ -21,6 +21,7 @@ public class ChessGame {
     private boolean blackKingMove;
     private boolean blackKingsideRookMove;
     private boolean blackQueensideRookMove;
+    private boolean gameOver;
 
     public ChessGame() {
         board = new ChessBoard();
@@ -33,6 +34,7 @@ public class ChessGame {
         blackKingMove = false;
         blackKingsideRookMove = false;
         blackQueensideRookMove = false;
+        gameOver = false;
     }
 
     /**
@@ -205,6 +207,9 @@ public class ChessGame {
      * @throws InvalidMoveException if move is invalid
      */
     public void makeMove(ChessMove move) throws InvalidMoveException {
+        if (gameOver == true) {
+            throw new InvalidMoveException(move + "- The game is already over.");
+        }
         Collection<ChessMove> validMoves = validMoves(move.getStartPosition());
         ChessPiece movingPiece = board.getPiece(move.getStartPosition());
         if (movingPiece == null) {
@@ -239,7 +244,6 @@ public class ChessGame {
                 }
             }
 
-
             // Logic for updating castling history. - Keeping track on if any of these have moved.
             if (touches(move, 1, 5)) {whiteKingMove = true;}
             if (touches(move, 1, 8)) {whiteKingsideRookMove = true;}
@@ -249,10 +253,18 @@ public class ChessGame {
             if (touches(move, 8, 1)) {blackQueensideRookMove = true;}
 
             // Successful turn logic
-            teamTurn = (teamTurn == TeamColor.BLACK) ? TeamColor.WHITE : TeamColor.BLACK;
+            teamTurn = (teamTurn == TeamColor.BLACK) ? TeamColor.WHITE : TeamColor.BLACK; //Switches the teamTurn
             board = applyMoves(board, move);
             // Useful for game history, particularly for doing the enpassant logic.
             previousMove = move;
+            updateGameOver();
+        }
+    }
+
+    // Helper to decide if the game is over
+    private void updateGameOver() {
+        if (isInStalemate(teamTurn) || isInCheckmate(teamTurn)) {
+            gameOver = true;
         }
     }
 
@@ -380,12 +392,13 @@ public class ChessGame {
         if (this == o) {return true;}
         if (o == null || this.getClass() != o.getClass()) {return false;}
         ChessGame other = (ChessGame) o;
-        return (this.board.equals(other.board) && this.teamTurn == other.teamTurn);
+        return (this.board.equals(other.board) && this.teamTurn == other.teamTurn
+        && this.gameOver == other.gameOver);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(board, teamTurn);
+        return Objects.hash(board, teamTurn, gameOver);
     }
 
 }
