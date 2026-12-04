@@ -8,16 +8,19 @@ public class REPL {
     private final ServerFacade facade;
     private final PreLoginMenu preLoginMenu;
     private final PostLoginMenu postLoginMenu;
+    private final GameplayMenu gameplayMenu;
+    private final Scanner scanner;
     private ClientStateEnum state = ClientStateEnum.PRELOGIN; // Starts as a prelogin
 
     public REPL(int port) {
         facade = new ServerFacade(port);
+        scanner = new Scanner(System.in);
         preLoginMenu = new PreLoginMenu(facade);
-        postLoginMenu = new PostLoginMenu(facade);
+        gameplayMenu = new GameplayMenu(facade, scanner);
+        postLoginMenu = new PostLoginMenu(facade, gameplayMenu);
     }
 
     public void run() {
-        Scanner scanner = new Scanner(System.in);
         System.out.println(EscapeSequences.SET_BG_COLOR_LIGHT_GREY + EscapeSequences.SET_TEXT_COLOR_BLUE +
                 "Welcome to the Chess server. Type a command to get started (try 'help').");
         while (true) { //Does this loop over and over (the REPL) until someone types quit command
@@ -34,10 +37,10 @@ public class REPL {
             state = switch (state) {
                 case PRELOGIN -> preLoginMenu.handle(command, words);
                 case POSTLOGIN -> postLoginMenu.handle(command, words);
-                case GAMEPLAY -> null;
+                case GAMEPLAY -> gameplayMenu.handle(command, words);
             };
 
-            if (before == ClientStateEnum.PRELOGIN && state == ClientStateEnum.POSTLOGIN) {
+            if ((before == ClientStateEnum.PRELOGIN || before == ClientStateEnum.GAMEPLAY) && state == ClientStateEnum.POSTLOGIN) {
                 postLoginMenu.updateGamesList();
             }
         }
