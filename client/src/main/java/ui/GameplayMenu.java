@@ -1,6 +1,9 @@
 package ui;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.ChessPiece;
+import chess.ChessPosition;
 import model.GameData;
 import serverfacade.ServerFacade;
 import serverfacade.ServerFacadeException;
@@ -43,7 +46,62 @@ public class GameplayMenu implements ServerMessageObserver {
         return ClientStateEnum.GAMEPLAY; // If no switch, it stays the same.
     }
 
-    private void makeMove(String[] words) {}
+    private void makeMove(String[] words) {
+        if (words.length != 3 && words.length != 4) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Usage: move <FROM> <TO> [PROMOTION]");
+            return;
+        }
+        ChessPosition from = positionFromText(words[1]);
+        ChessPosition to = positionFromText(words[2]);
+        if (from == null) { //It gets null back from the helper if its not a valid piece :)
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[1] + " is not a valid position.");
+            return;
+        }
+        if (to == null) { //It gets null back from the helper if its not a valid piece :)
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[2] + " is not a valid position.");
+            return;
+        } // Note to self: Don't have to confirm its a pawn beacuse we already implemented that in other classes for phase 0 and phase 1.
+        ChessPiece.PieceType promotionPiece = null; //Default is null
+        if (words.length == 4) {
+            promotionPiece = pieceFromText(words[3]);
+            if (promotionPiece == null) {
+                System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[3] + " must be a valid chess piece: knight (n)," +
+                        " bishop (b), queen (q), rook (r)");
+                return;
+            }
+        }
+        try {
+            facade.makeMove(gameID, new ChessMove(from, to, promotionPiece));
+        } catch (ServerFacadeException e) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + e.getMessage());
+        }
+    }
+
+    // Helper to turn text into a chess position
+    private ChessPosition positionFromText(String text) {
+        if (text.length() != 2) {
+            return null;
+        }
+        char columnChar = Character.toUpperCase(text.charAt(0));
+        char rowChar = text.charAt(1);
+        int column = columnChar - 'A' + 1; // Weird syntax to convert to an integer but it works
+        int row = rowChar - '0';
+        if (column < 1 || column > 8 || row < 1 || row > 8) {
+            return null;
+        }
+        return new ChessPosition(row, column);
+    }
+
+    // Helper to turn text into a promotion piece.
+    private ChessPiece.PieceType pieceFromText(String text) {
+        return switch (text.toLowerCase()) {
+            case "queen", "q" -> ChessPiece.PieceType.QUEEN;
+            case "rook", "r" -> ChessPiece.PieceType.ROOK;
+            case "bishop", "b" -> ChessPiece.PieceType.BISHOP;
+            case "knight", "n" -> ChessPiece.PieceType.KNIGHT;
+            default -> null;
+        };
+    }
 
     private void highlight(String[] words) {}
 

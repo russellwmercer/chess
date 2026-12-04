@@ -9,10 +9,12 @@ import java.util.List;
 
 public class PostLoginMenu {
     private final ServerFacade facade;
+    private final GameplayMenu gameplayMenu;
     private List<GameData> listGames = new ArrayList<>();
 
-    public PostLoginMenu(ServerFacade facade) {
+    public PostLoginMenu(ServerFacade facade, GameplayMenu gameplayMenu) {
         this.facade = facade;
+        this.gameplayMenu = gameplayMenu;
     }
 
     // Handles any postlogin command and then chooses the right helper func.
@@ -21,8 +23,8 @@ public class PostLoginMenu {
             case "help" -> printHelp();
             case "create" -> createMenu(words);
             case "list" -> listMenu();
-            case "join" -> joinMenu(words);
-            case "observe" -> observeMenu(words);
+            case "join" -> {return joinMenu(words);}
+            case "observe" -> {return observeMenu(words);}
             case "logout" -> {return logoutMenu();}
             default -> System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Unknown command." +
                     " Type help to see options." + EscapeSequences.SET_TEXT_COLOR_YELLOW);
@@ -114,38 +116,43 @@ public class PostLoginMenu {
         }
     }
 
-    private void observeMenu(String[] words) {
+    private ClientStateEnum observeMenu(String[] words) {
         if (words.length != 2) {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Usage: observe <NUMBER>");
-            return;
+            return ClientStateEnum.POSTLOGIN;
         }
         GameData game = gameDataFromNumber(words[1]);
         if (game == null) {
-            return;
+            return ClientStateEnum.POSTLOGIN;
+        } try {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_GREEN + "Observing game " +
+                    EscapeSequences.SET_TEXT_COLOR_YELLOW + game.gameName() +
+                    EscapeSequences.SET_TEXT_COLOR_GREEN + " with players " + EscapeSequences.SET_TEXT_COLOR_YELLOW
+                    + userOrEmptyString(game.whiteUsername()) + " (White)" + EscapeSequences.SET_TEXT_COLOR_GREEN + " and " +
+                    EscapeSequences.SET_TEXT_COLOR_YELLOW + userOrEmptyString(game.blackUsername()) + " (Black)");
+            gameplayMenu.enterGame(game.gameID(), ChessGame.TeamColor.WHITE);
+            facade.connect(game.gameID(), gameplayMenu);
+            return ClientStateEnum.GAMEPLAY;
+        } catch (Exception e) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + e.getMessage());
+            return ClientStateEnum.POSTLOGIN;
         }
-        System.out.println(EscapeSequences.SET_TEXT_COLOR_GREEN + "Observing game " +
-                EscapeSequences.SET_TEXT_COLOR_YELLOW + game.gameName() +
-                EscapeSequences.SET_TEXT_COLOR_GREEN + " with players " + EscapeSequences.SET_TEXT_COLOR_YELLOW
-                + userOrEmptyString(game.whiteUsername()) + " (White)" + EscapeSequences.SET_TEXT_COLOR_GREEN + " and " +
-                EscapeSequences.SET_TEXT_COLOR_YELLOW + userOrEmptyString(game.blackUsername()) + " (Black)");
-        InGameUI gameUI = new InGameUI(game.game().getBoard(), ChessGame.TeamColor.WHITE);
-        gameUI.drawBoard();
     }
 
-    private void joinMenu(String[] words) {
+    private ClientStateEnum joinMenu(String[] words) {
         if (words.length != 3) {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Usage: join <NUMBER> <WHITE|BLACK>");
-            return;
+            return ClientStateEnum.POSTLOGIN;
         }
         GameData game = gameDataFromNumber(words[1]);
         if (game == null) {
-            return;
+            return ClientStateEnum.POSTLOGIN;
         } // There is no game number, the helper already sent an error message to terminal
         ChessGame.TeamColor color = colorFromWord(words[2]);
         if (color == null) {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Format of team color must be 'white'," +
                     " 'w', 'black', or 'b'.");
-            return;
+            return ClientStateEnum.POSTLOGIN;
         }
         try {
             facade.joinGame(color, game.gameID());
@@ -153,10 +160,12 @@ public class PostLoginMenu {
                     EscapeSequences.SET_TEXT_COLOR_YELLOW + game.gameName() +
                     EscapeSequences.SET_TEXT_COLOR_GREEN + " as " + EscapeSequences.SET_TEXT_COLOR_YELLOW
                     + color);
-            InGameUI gameUI = new InGameUI(game.game().getBoard(), color);
-            gameUI.drawBoard();
+            gameplayMenu.enterGame(game.gameID(), color);
+            facade.connect(game.gameID(), gameplayMenu);
+            return ClientStateEnum.GAMEPLAY;
         } catch (ServerFacadeException e) {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + e.getMessage());
+            return ClientStateEnum.POSTLOGIN;
         }
     }
 
