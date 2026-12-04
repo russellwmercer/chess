@@ -1,8 +1,12 @@
 package serverfacade;
 
 import chess.ChessGame;
+import chess.ChessMove;
 import com.google.gson.Gson;
 import requestresult.*;
+import websocket.commands.MakeMoveUserCommand;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.net.URI;
@@ -15,11 +19,31 @@ public class ServerFacade {
     private final HttpClient http;
     private final Gson gson;
     private String authToken;
+    private WebSocketCommunicator webSocket;
 
     public ServerFacade(int port) {
         this.baseUrl = "http://localhost:" + port;
         this.http = HttpClient.newHttpClient();
         this.gson = new Gson();
+    }
+
+    public void connect(Integer gameID, ServerMessageObserver observer) throws ServerFacadeException {
+        webSocket = new WebSocketCommunicator(baseUrl, observer); //Create the socket
+        webSocket.sendMessage(new UserGameCommand(UserGameCommand.CommandType.CONNECT, authToken, gameID));
+    }
+
+    public void makeMove(Integer gameID, ChessMove move) throws ServerFacadeException {
+        webSocket.sendMessage(new MakeMoveUserCommand(authToken, gameID, move));
+    }
+
+    public void resign(Integer gameID) throws ServerFacadeException {
+        webSocket.sendMessage(new UserGameCommand(UserGameCommand.CommandType.RESIGN, authToken, gameID));
+    }
+
+    public void leave(Integer gameID) throws ServerFacadeException {
+        webSocket.sendMessage(new UserGameCommand(UserGameCommand.CommandType.LEAVE, authToken, gameID));
+        webSocket.close();
+        webSocket = null;
     }
 
     public void clear() throws ServerFacadeException {
