@@ -59,4 +59,8 @@ public class ChessMove {
         return Objects.hash(getStartPosition(), getEndPosition(), getPromotionPiece());
     }
 
+    @Override
+    public String toString() {
+        return "Move: " + startPosition + " to " + endPosition;
+    }
 }

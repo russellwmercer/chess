@@ -208,16 +208,16 @@ public class ChessGame {
      */
     public void makeMove(ChessMove move) throws InvalidMoveException {
         if (gameOver == true) {
-            throw new InvalidMoveException(move + "- The game is already over.");
+            throw new InvalidMoveException(move + " - The game is already over.");
         }
         Collection<ChessMove> validMoves = validMoves(move.getStartPosition());
         ChessPiece movingPiece = board.getPiece(move.getStartPosition());
         if (movingPiece == null) {
-            throw new InvalidMoveException(move + "- There is no piece at the start position.");
+            throw new InvalidMoveException(move + " - There is no piece at the start position.");
         } else if (movingPiece.getTeamColor() != teamTurn) {
-            throw new InvalidMoveException(move + "- The wrong team is trying to move.");
+            throw new InvalidMoveException(move + " - That is not your piece.");
         } else if (validMoves == null  || !validMoves.contains(move)) {
-            throw new InvalidMoveException(move + "is not in the list of valid moves.");
+            throw new InvalidMoveException(move + " is not a valid move.");
         } else {
             // Logic for enpassant with pawns, specifically.
             if (movingPiece.getPieceType() == ChessPiece.PieceType.PAWN && board.getPiece(move.getEndPosition()) == null &&
