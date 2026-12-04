@@ -12,6 +12,8 @@ import websocket.messages.ErrorServerMessage;
 import websocket.messages.LoadGameServerMessage;
 import websocket.messages.NotificationServerMessage;
 import websocket.messages.ServerMessage;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Scanner;
 
 public class GameplayMenu implements ServerMessageObserver {
@@ -51,13 +53,14 @@ public class GameplayMenu implements ServerMessageObserver {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Usage: move <FROM> <TO> [PROMOTION]");
             return;
         }
+        // Does NOT need a check for an unset gameData because it doesn't actually touch game data.
         ChessPosition from = positionFromText(words[1]);
         ChessPosition to = positionFromText(words[2]);
         if (from == null) { //It gets null back from the helper if its not a valid piece :)
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[1] + " is not a valid position.");
             return;
         }
-        if (to == null) { //It gets null back from the helper if its not a valid piece :)
+        if (to == null) {
             System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[2] + " is not a valid position.");
             return;
         } // Note to self: Don't have to confirm its a pawn beacuse we already implemented that in other classes for phase 0 and phase 1.
@@ -103,7 +106,35 @@ public class GameplayMenu implements ServerMessageObserver {
         };
     }
 
-    private void highlight(String[] words) {}
+    private void highlight(String[] words) {
+        if (words.length != 2) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Usage: highlight <POSITION>");
+            return;
+        }
+        ChessPosition position = positionFromText(words[1]);
+        if (position == null) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[1] + " is not a valid position.");
+            return;
+        }
+        if (gameData == null) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + "Still loading the game. " +
+                    "Try again in a moment." + EscapeSequences.SET_TEXT_COLOR_YELLOW);
+            return;
+        }
+
+        Collection<ChessMove> possibleMoves = gameData.game().validMoves(position);
+        if (possibleMoves == null) {
+            System.out.println(EscapeSequences.SET_TEXT_COLOR_RED + words[1] + " does not have a piece in it.");
+            return;
+        }
+        Collection<ChessPosition> possiblePositions = new ArrayList<>();
+        for (ChessMove move : possibleMoves) {
+            possiblePositions.add(move.getEndPosition());
+        }
+
+        InGameUI ui = new InGameUI(gameData.game().getBoard(), perspective, possiblePositions, position);
+        ui.drawBoard();
+    }
 
     private ClientStateEnum leaveGame() {
         try {
@@ -166,7 +197,7 @@ public class GameplayMenu implements ServerMessageObserver {
                     "Try again in a moment." + EscapeSequences.SET_TEXT_COLOR_YELLOW);
             return;
         }
-        InGameUI ui = new InGameUI(gameData.game().getBoard(), perspective);
+        InGameUI ui = new InGameUI(gameData.game().getBoard(), perspective, new ArrayList<>(), null);
         ui.drawBoard();
     }
 
