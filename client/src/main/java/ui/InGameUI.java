@@ -1,14 +1,19 @@
 package ui;
 
 import chess.*;
+import java.util.Collection;
 
 public class InGameUI {
     private final ChessBoard board;
     private final ChessGame.TeamColor perspectiveColor;
+    private final Collection<ChessPosition> highlights;
+    private final ChessPosition start;
 
-    public InGameUI(ChessBoard board, ChessGame.TeamColor perspectiveColor) {
+    public InGameUI(ChessBoard board, ChessGame.TeamColor perspectiveColor, Collection<ChessPosition> highlights, ChessPosition start) {
         this.board = board;
         this.perspectiveColor = perspectiveColor;
+        this.highlights = highlights;
+        this.start = start;
     }
 
     public void drawBoard() {
@@ -46,11 +51,17 @@ public class InGameUI {
     private void printSquare(int row, int col) {
         ChessPosition boardPosition = new ChessPosition(row, col);
         ChessPiece piece = board.getPiece(boardPosition);
-        if (!((row + col) % 2 == 0)){ // Odd - means the background of the square should be white.
+        //Background if statements for determining colors of background.
+        if (boardPosition.equals(start)) {
+            System.out.print(EscapeSequences.SET_BG_COLOR_GREEN);
+        } else if (highlights.contains(boardPosition)) {
+            System.out.print(EscapeSequences.SET_BG_COLOR_YELLOW);
+        } else if (!((row + col) % 2 == 0)){ // Odd - means the background of the square should be white.
             System.out.print(EscapeSequences.SET_BG_COLOR_WHITE);
         } else { // Only other option is even - square should be black
             System.out.print(EscapeSequences.SET_BG_COLOR_BLACK);
         }
+        //Occupant for determining text colors.
         if (piece == null) {
             System.out.print("   ");
         } else {
