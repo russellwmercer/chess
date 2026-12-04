@@ -34,6 +34,7 @@ public class REPL {
             state = switch (state) {
                 case PRELOGIN -> preLoginMenu.handle(command, words);
                 case POSTLOGIN -> postLoginMenu.handle(command, words);
+                case GAMEPLAY -> null;
             };
 
             if (before == ClientStateEnum.PRELOGIN && state == ClientStateEnum.POSTLOGIN) {
